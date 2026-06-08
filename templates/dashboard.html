@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+  <html><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 监控</title>
+  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.0/dist/echarts.min.js"></script>
+  <style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0f172a;color:#e2e8f0;font-family:system-ui}
+  .nav{background:rgba(15,23,42,0.9);padding:16px
+  32px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.1)}
+  .nav h1{font-size:1.2em;background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:
+  transparent}
+  .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;margin-right:8px}
+  .wrap{max-width:1200px;margin:0 auto;padding:24px}
+  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+  .box{background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:20px;text-align:center}
+  .box .val{font-size:2em;font-weight:700;margin:10px 0}
+  .box .lbl{color:#64748b;font-size:0.8em}
+  .bar{height:4px;background:rgba(255,255,255,0.05);border-radius:2px;margin-top:12px;overflow:hidden}
+  .bar div{height:100%;border-radius:2px;transition:width 1s}
+  .c1 .val{color:#60a5fa}.c1 .bar div{background:#3b82f6}
+  .c2 .val{color:#4ade80}.c2 .bar div{background:#22c55e}
+  .c3 .val{color:#fbbf24}.c3 .bar div{background:#f59e0b}
+  .c4 .val{color:#a78bfa}.c4 .bar div{background:#8b5cf6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:20px}
+  .card h3{color:#94a3b8;font-size:0.85em;margin-bottom:16px}
+  .item{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+  .item:last-child{border:none}
+  .item .k{color:#64748b}.item .v{font-weight:600}
+  .ft{text-align:center;padding:24px;color:#475569;font-size:0.75em}
+  .model-section{margin-bottom:24px}
+  .model-select{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .model-btn{background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;padding:8px
+  16px;border-radius:8px;cursor:pointer;font-size:0.85em;transition:all 0.3s}
+  .model-btn:hover,.model-btn.active{background:rgba(96,165,250,0.2);border-color:#60a5fa;color:#60a5fa}
+  .model-detail{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .model-stat{background:rgba(30,41,59,0.6);border-radius:8px;padding:16px;text-align:center}
+  .model-stat .label{color:#64748b;font-size:0.75em;margin-bottom:4px}
+  .model-stat .value{font-size:1.3em;font-weight:700;color:#60a5fa}
+  .model-table{width:100%;border-collapse:collapse}
+  .model-table th,.model-table td{padding:12px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.05)}
+  .model-table th{color:#64748b;font-size:0.8em;text-transform:uppercase}
+  .model-table td{font-size:0.9em}
+  .chart-section{margin-bottom:24px}
+  .chart-container{background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:20px;margin-bottom:16px}
+  .chart-container h3{color:#94a3b8;font-size:0.85em;margin-bottom:16px}
+  .chart{width:100%;height:200px}
+  </style>
+  </head><body>
+  <div class="nav"><h1>AI 监控中心</h1><div><span class="dot"></span>运行中</div></div>
+  <div class="wrap">
+  <div class="row">
+  <div class="box c1"><div class="lbl">CPU</div><div class="val" id="cpu">--</div><div class="bar"><div
+  id="cpu-b"></div></div></div>
+  <div class="box c2"><div class="lbl">内存</div><div class="val" id="mem">--</div><div class="bar"><div
+  id="mem-b"></div></div></div>
+  <div class="box c3"><div class="lbl">磁盘</div><div class="val" id="disk">--</div><div class="bar"><div
+  id="disk-b"></div></div></div>
+  <div class="box c4"><div class="lbl">API调用</div><div class="val" id="api">--</div><div class="bar"><div
+  id="api-b"></div></div></div>
+  </div>
+  <div class="grid">
+  <div class="card"><h3>服务器</h3>
+  <div class="item"><span class="k">内存</span><span class="v" id="m1">--</span></div>
+  <div class="item"><span class="k">磁盘</span><span class="v" id="d1">--</span></div>
+  <div class="item"><span class="k">状态</span><span class="v" style="color:#4ade80">正常</span></div>
+  <div class="item"><span class="k">更新</span><span class="v" id="t1">--</span></div>
+  </div>
+  <div class="card"><h3>API</h3>
+  <div class="item"><span class="k">总调用</span><span class="v" id="s1">--</span></div>
+  <div class="item"><span class="k">成功率</span><span class="v" id="s2">--</span></div>
+  <div class="item"><span class="k">响应</span><span class="v" id="s3">--</span></div>
+  <div class="item"><span class="k">Token</span><span class="v" id="s4">--</span></div>
+  </div>
+  </div>
+  </div>
+  <div class="chart-section">
+  <div class="chart-container"><h3>CPU 使用率趋势</h3><div class="chart" id="cpu-chart"></div></div>
+  <div class="chart-container"><h3>内存使用率趋势</h3><div class="chart" id="mem-chart"></div></div>
+  <div class="chart-container"><h3>API 调用趋势</h3><div class="chart" id="api-chart"></div></div>
+  </div>
+  <div class="model-section">
+  <div class="card"><h3>模型使用统计</h3>
+  <div class="model-select" id="model-select"></div>
+  <div class="model-detail" id="model-detail">
+  <div class="model-stat"><div class="label">调用次数</div><div class="value" id="md-count">--</div></div>
+  <div class="model-stat"><div class="label">总Token</div><div class="value" id="md-tokens">--</div></div>
+  <div class="model-stat"><div class="label">平均响应</div><div class="value" id="md-time">--</div></div>
+  </div>
+  </div>
+  </div>
+  <div class="ft">AI Monitor v1.0</div>
+  <script>
+  var socket = io();
+  function update(d) {
+   document.getElementById("cpu").innerText = d.cpu_percent + "%";
+   document.getElementById("mem").innerText = d.memory_percent + "%";
+   document.getElementById("disk").innerText = d.disk_percent + "%";
+   document.getElementById("cpu-b").style.width = d.cpu_percent + "%";
+   document.getElementById("mem-b").style.width = d.memory_percent + "%";
+   document.getElementById("disk-b").style.width = d.disk_percent + "%";
+   document.getElementById("m1").innerText = d.memory_used_mb + "MB";
+   document.getElementById("d1").innerText = d.disk_used_gb + "GB";
+   document.getElementById("t1").innerText = d.timestamp;
+  }
+  socket.on("server_update", function(d) { update(d); });
+  socket.on("api_update", function(d) {
+   document.getElementById("api").innerText = d.total_calls;
+   document.getElementById("s1").innerText = d.total_calls;
+   document.getElementById("s2").innerText = d.success_rate + "%";
+   document.getElementById("s3").innerText = d.avg_response_time + "ms";
+   document.getElementById("s4").innerText = d.total_tokens;
+  });
+  fetch("/api/server").then(function(r) { return r.json(); }).then(function(d) { if (d) update(d); });
+  fetch("/api/api-stats").then(function(r) { return r.json(); }).then(function(d) {
+   document.getElementById("api").innerText = d.total_calls;
+   document.getElementById("s1").innerText = d.total_calls;
+   document.getElementById("s2").innerText = d.success_rate + "%";
+   document.getElementById("s3").innerText = d.avg_response_time + "ms";
+   document.getElementById("s4").innerText = d.total_tokens;
+  });
+   var currentModel = "";
+    function loadModels() {
+     fetch("/api/models").then(function(r) { return r.json(); }).then(function(models) {
+      var html = "";
+      models.forEach(function(m, i) {
+       html += '<button class="model-btn' + (i === 0 ? ' active' : '') + '" onclick="selectModel(\'' + m + '\')">' + m +
+  '</button>';
+      });
+      document.getElementById("model-select").innerHTML = html;
+      if (models.length > 0) selectModel(models[0]);
+     });
+    }
+    function selectModel(name) {
+     currentModel = name;
+     document.querySelectorAll(".model-btn").forEach(function(b) {
+      b.classList.toggle("active", b.textContent === name);
+     });
+     fetch("/api/model/" + name).then(function(r) { return r.json(); }).then(function(d) {
+      if (d) {
+       document.getElementById("md-count").innerText = d.call_count;
+       document.getElementById("md-tokens").innerText = d.total_tokens;
+       document.getElementById("md-time").innerText = d.avg_response_time + "ms";
+      }
+     });
+    }
+    function loadModelStats() {
+     fetch("/api/models/stats").then(function(r) { return r.json(); }).then(function(models) {
+      var html = "";
+      models.forEach(function(m) {
+       html += "<tr><td>" + m.name + "</td><td>" + m.call_count + "</td><td>" + m.total_tokens + "</td><td>" +
+  m.avg_response_time + "ms</td></tr>";
+      });
+      document.getElementById("model-tbody").innerHTML = html;
+     });
+    }
+    loadModels();
+    function initChart(id, name, color) {
+     var chart = echarts.init(document.getElementById(id));
+     var option = {
+      backgroundColor: 'transparent',
+      grid: {top: 10, right: 20, bottom: 30, left: 50},
+      xAxis: {type: 'category', data: [], axisLabel: {color: '#64748b', fontSize: 10}, axisLine: {lineStyle: {color:
+  'rgba(255,255,255,0.1)'}}},
+      yAxis: {type: 'value', axisLabel: {color: '#64748b', fontSize: 10}, splitLine: {lineStyle: {color:
+  'rgba(255,255,255,0.05)'}}, axisLine: {lineStyle: {color: 'rgba(255,255,255,0.1)'}}},
+      series: [{name: name, type: 'line', smooth: true, data: [], lineStyle: {color: color}, areaStyle: {color: {type:
+  'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{offset: 0, color: color + '40'}, {offset: 1, color: color +
+  '05'}]}}, itemStyle: {color: color}}]
+       };
+     chart.setOption(option);
+     return chart;
+      }
+    var cpuChart = initChart('cpu-chart', 'CPU', '#60a5fa');
+    var memChart = initChart('mem-chart', '内存', '#4ade80');
+    var apiChart = initChart('api-chart', 'API调用', '#a78bfa');
+    function updateCharts() {
+     fetch("/api/history").then(function(r) { return r.json(); }).then(function(data) {
+      var times = data.map(function(d) { return d.timestamp.split(' ')[1]; });
+      var cpuData = data.map(function(d) { return d.cpu; });
+      var memData = data.map(function(d) { return d.memory; });
+      fetch("/api/api-history").then(function(r2) { return r2.json(); }).then(function(apiData) {
+       var apiTimes = apiData.map(function(d) { return d.time.split(' ')[1]; });
+       var apiCounts = apiData.map(function(d) { return d.count; });
+       apiChart.setOption({xAxis: {data: apiTimes}, series: [{data: apiCounts}]});
+      });
+      cpuChart.setOption({xAxis: {data: times}, series: [{data: cpuData}]});
+      memChart.setOption({xAxis: {data: times}, series: [{data: memData}]});
+      
+     });
+    }
+    updateCharts();
+    setInterval(updateCharts, 60000);
+    loadModelStats();
+  </script>
+  </body></html>

@@ -1,0 +1,13 @@
+[Unit]
+Description=AI Monitor Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ai-monitor
+ExecStart=/usr/bin/python3 /home/ai-monitor/app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
